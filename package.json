@@ -1,0 +1,15 @@
+{
+  "name": "dsh-relay",
+  "version": "0.1.0",
+  "description": "Decoupled communication hub (Telegram + Tailnet Web Inbox) and native DSH plugin for autonomous agent workflows",
+  "type": "module",
+  "private": true,
+  "scripts": {
+    "start": "node daemon/server.mjs",
+    "test": "node --test tests/daemon.test.mjs",
+    "build:plugin": "pnpm --dir plugin run build"
+  },
+  "engines": {
+    "node": ">=24.0.0"
+  }
+}

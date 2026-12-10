@@ -1,0 +1,5 @@
+# dsh-relay bundle layer: mounts the host-level user communication relay
+# (user-questions mirror, fatal turn-end alerts, and root relay tools).
+- insert:
+  - id: dsh-relay
+    name: '@lathly/dsh-relay'

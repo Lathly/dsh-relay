@@ -1,0 +1,7 @@
+node_modules/
+*.tsbuildinfo
+*.sqlite
+*.sqlite-*
+*.db
+.env
+config.env

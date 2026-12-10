@@ -1,0 +1,129 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <title>DSH Relay — Agent Inbox</title>
+  <link rel="stylesheet" href="/styles.css">
+</head>
+<body>
+  <div class="app-shell">
+    <header class="topbar">
+      <div class="brand-row">
+        <div class="brand">
+          <span id="sse-dot" class="status-dot offline" title="Live stream status"></span>
+          <h1>DSH Relay</h1>
+          <span class="subtitle">Agent Comms &amp; Decisions</span>
+        </div>
+        <div class="header-actions">
+          <span id="dsh-pill" class="pill pill-muted">DSH: …</span>
+          <span id="tg-pill" class="pill pill-muted">Telegram: …</span>
+          <button id="pause-btn" class="btn btn-secondary" type="button">Pause Loop</button>
+          <a id="dsh-link" class="btn btn-ghost" href="http://127.0.0.1:3080" target="_blank" rel="noopener">Open DSH</a>
+        </div>
+      </div>
+
+      <div class="control-row">
+        <label class="target-picker">
+          <span>Steering Target</span>
+          <select id="steering-select">
+            <option value="active">Active DSH session (auto)</option>
+          </select>
+        </label>
+        <div id="quota-banner" class="quota-chip hidden"></div>
+      </div>
+
+      <nav class="tabs" role="tablist">
+        <button class="tab active" data-tab="decisions" type="button">
+          Needs Decision <span id="badge-decisions" class="badge hidden">0</span>
+        </button>
+        <button class="tab" data-tab="feed" type="button">All Feed</button>
+        <button class="tab" data-tab="digests" type="button">Digests</button>
+        <button class="tab" data-tab="chat" type="button">Direct Chat</button>
+        <button class="tab" data-tab="sessions" type="button">Sessions</button>
+        <button class="tab" data-tab="settings" type="button">Settings</button>
+      </nav>
+    </header>
+
+    <main class="main-content">
+      <section id="tab-decisions" class="tab-panel active"></section>
+      <section id="tab-feed" class="tab-panel"></section>
+      <section id="tab-digests" class="tab-panel"></section>
+
+      <section id="tab-chat" class="tab-panel">
+        <div class="panel-card chat-panel">
+          <div class="chat-header">
+            <div>
+              <h2>Direct Steering Chat</h2>
+              <p class="muted">Messages sent here route to <code id="chat-target-label">active</code>. When you introduce a Leader agent preset later, pin it in Settings or the top bar.</p>
+            </div>
+          </div>
+          <div id="chat-history" class="chat-history"></div>
+          <form id="chat-form" class="chat-form">
+            <textarea id="chat-input" rows="2" placeholder="Send an instruction, status check, or steering note to your active DSH seat..."></textarea>
+            <button class="btn btn-primary" type="submit">Send to DSH</button>
+          </form>
+        </div>
+      </section>
+
+      <section id="tab-sessions" class="tab-panel"></section>
+
+      <section id="tab-settings" class="tab-panel">
+        <div class="settings-grid">
+          <div class="panel-card">
+            <h2>Loop &amp; Routing Controls</h2>
+            <div class="form-stack">
+              <label class="field">
+                <span>Default Steering Target</span>
+                <input id="setting-target-input" type="text" placeholder="active | session:<id> | preset:leader">
+                <small>Use <code>active</code> for the currently running session, <code>session:&lt;id&gt;</code> for a pinned chat, or <code>preset:&lt;name&gt;</code> for a dedicated Leader agent.</small>
+              </label>
+              <label class="field">
+                <span>Quiet Hours (Europe/Oslo, 24h)</span>
+                <input id="setting-quiet-input" type="text" placeholder="e.g. 23:00-07:00 (blank = off)">
+                <small>During quiet hours, normal notifications are sent silently on Telegram. High-urgency alerts still ping.</small>
+              </label>
+              <label class="field">
+                <span>Loop Pause Reason (optional)</span>
+                <input id="setting-pause-reason" type="text" placeholder="e.g. Checking overnight results">
+              </label>
+              <div class="row-actions">
+                <button id="save-settings-btn" class="btn btn-primary" type="button">Save Routing &amp; Quiet Hours</button>
+                <span id="settings-feedback" class="feedback"></span>
+              </div>
+            </div>
+          </div>
+
+          <div class="panel-card">
+            <h2>Dedicated Telegram Bot</h2>
+            <p class="muted">Connect a dedicated bot from <code>@BotFather</code> so notifications and decisions reach your phone even outside Tailscale. Existing household bots are never touched.</p>
+            <ol class="setup-steps">
+              <li>Message <code>@BotFather</code> on Telegram with <code>/newbot</code> and copy the bot token.</li>
+              <li>Message <code>@userinfobot</code> (or <code>@raw_data_bot</code>) to get your numeric Telegram User ID.</li>
+              <li>Open your new bot in Telegram and press <strong>Start</strong>, then save both values below.</li>
+            </ol>
+            <div class="form-stack">
+              <label class="field">
+                <span>Bot Token</span>
+                <input id="tg-token-input" type="password" autocomplete="off" placeholder="123456789:AAH...">
+              </label>
+              <label class="field">
+                <span>Allowed Telegram User ID</span>
+                <input id="tg-userid-input" type="text" autocomplete="off" placeholder="e.g. 123456789">
+              </label>
+              <div class="row-actions">
+                <button id="save-tg-btn" class="btn btn-primary" type="button">Save &amp; Connect Telegram</button>
+                <span id="tg-feedback" class="feedback"></span>
+              </div>
+              <div id="tg-status-box" class="status-box"></div>
+            </div>
+          </div>
+        </div>
+      </section>
+    </main>
+  </div>
+
+  <div id="toast" class="toast hidden"></div>
+  <script src="/app.js" type="module"></script>
+</body>
+</html>

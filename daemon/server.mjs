@@ -418,8 +418,10 @@ export function createRelayApp(options = {}) {
           silent: body.silent !== undefined ? Boolean(body.silent) : (kind === 'digest' || kind === 'milestone' || kind === 'info'),
         })
         broadcast('thread.created', thread)
-        // Dispatch to Telegram asynchronously without failing the HTTP caller on network errors
-        telegram.sendThread(thread).catch(() => {})
+        // Forward only questions to Telegram; digests, milestones, alerts, and notices remain in the Web Inbox
+        if (thread.kind === 'question') {
+          telegram.sendThread(thread).catch(() => {})
+        }
         sendJson(res, 201, { thread, short_id: thread.short_id })
         return
       }

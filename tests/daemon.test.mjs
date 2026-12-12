@@ -1,11 +1,11 @@
 import { describe, it, before, after } from 'node:test'
 import assert from 'node:assert/strict'
-import { mkdtempSync, rmSync } from 'node:fs'
+import { mkdtempSync, rmSync, writeFileSync } from 'node:fs'
 import os from 'node:os'
 import path from 'node:path'
 import { createRelayApp, formatFollowupForDsh } from '../daemon/server.mjs'
 import { isWithinQuietHours, RelayDatabase } from '../daemon/db.mjs'
-import { BOT_COMMANDS, formatThreadMessage, TelegramBridge } from '../daemon/telegram.mjs'
+import { BOT_COMMANDS, formatThreadMessage, readQuotaSummary, TelegramBridge } from '../daemon/telegram.mjs'
 
 describe('isWithinQuietHours', () => {
   it('handles overnight quiet window in Europe/Oslo', () => {
@@ -400,5 +400,70 @@ describe('Relay daemon HTTP, SSE, blocking wait, and Telegram routing', () => {
       bridge.stop()
       db.close()
     }
+  })
+
+  it('forwards only question threads to Telegram while storing non-questions in Web Inbox', async () => {
+    const beforeCount = telegramCalls.filter((c) => c.method === 'sendMessage').length
+
+    for (const kind of ['digest', 'alert', 'milestone', 'info']) {
+      const res = await fetch(`${baseUrl}/api/threads`, {
+        method: 'POST',
+        headers: { 'content-type': 'application/json' },
+        body: JSON.stringify({
+          kind,
+          seat: 'Mira',
+          title: `Report ${kind}`,
+          body: `Body for ${kind}`,
+        }),
+      })
+      assert.equal(res.status, 201)
+    }
+
+    await new Promise((r) => setTimeout(r, 40))
+    const afterReports = telegramCalls.filter((c) => c.method === 'sendMessage').length
+    assert.equal(afterReports, beforeCount, 'non-question threads must not trigger Telegram sendMessage')
+
+    const qRes = await fetch(`${baseUrl}/api/threads`, {
+      method: 'POST',
+      headers: { 'content-type': 'application/json' },
+      body: JSON.stringify({
+        kind: 'question',
+        seat: 'Mira',
+        title: 'Question should notify Telegram',
+        body: 'Proceed?',
+      }),
+    })
+    assert.equal(qRes.status, 201)
+    const { thread: qThread } = await qRes.json()
+
+    await new Promise((r) => setTimeout(r, 40))
+    const newMessages = telegramCalls.filter((c) => c.method === 'sendMessage').slice(beforeCount)
+    assert.equal(newMessages.length, 1)
+    assert.match(newMessages[0].payload.text, new RegExp(qThread.short_id))
+
+    const stored = await (await fetch(`${baseUrl}/api/threads?limit=20`)).json()
+    for (const kind of ['digest', 'alert', 'milestone', 'info']) {
+      assert.ok(stored.threads.some((t) => t.kind === kind && t.title === `Report ${kind}`))
+    }
+  })
+
+  it('readQuotaSummary ignores auth lines and extracts usage, verdict, and reset', () => {
+    const quotaPath = path.join(tmpDir, 'quota-last-run.txt')
+    writeFileSync(quotaPath, [
+      '## 2026-12-12T06:03:01Z',
+      '  Token Plan gauge at 2026-12-12T06:03:03Z',
+      '    used 78.2 pp of monthly quota | straight-line pace says 95.3 pp',
+      '    reset 2026-12-13T16:00 UTC (1.4 d left of a 30-day cycle)',
+      '    verdict: ON LINE (cumulative against elapsed 95.3 pp; tolerance 10.0 pp)',
+      '  auth: Config: token-plan',
+      '  auth:   API key (model):  config  sk-s...9LrA',
+      '  auth:   Console gateway:  config  OAuth managed  (ap-southeast-1, international)',
+      '  auth: Warning: Update available: 2.18.1 -> 2.21.0',
+      '',
+    ].join('\n'), 'utf8')
+
+    const summary = readQuotaSummary(quotaPath)
+    assert.equal(summary, 'used 78.2 pp of monthly quota vs pace 95.3 pp · ON LINE · 1.4 d left')
+    assert.equal(/auth:|API key/i.test(summary), false)
   })
 })

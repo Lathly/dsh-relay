@@ -68,8 +68,32 @@ export function readQuotaSummary(quotaLogPath) {
     if (!quotaLogPath || !existsSync(quotaLogPath)) return null
     const raw = readFileSync(quotaLogPath, 'utf8').trim()
     if (!raw) return null
-    const lines = raw.split(/\r?\n/).map((l) => l.trim()).filter(Boolean)
-    return lines.slice(-3).join(' | ')
+    const lines = raw
+      .split(/\r?\n/)
+      .map((l) => l.trim())
+      .filter((l) => l && !/^auth:/i.test(l) && !/^warning:/i.test(l))
+    if (lines.length === 0) return null
+
+    const usedLine = lines.find((l) => /^used\s+/i.test(l))
+    const verdictLine = lines.find((l) => /^verdict:/i.test(l))
+    const resetLine = lines.find((l) => /^reset\s+/i.test(l))
+
+    if (usedLine || verdictLine || resetLine) {
+      const parts = []
+      if (usedLine) {
+        parts.push(usedLine.replace(/\s*\|\s*straight-line pace says\s*/i, ' vs pace '))
+      }
+      if (verdictLine) {
+        parts.push(verdictLine.replace(/^verdict:\s*/i, '').replace(/\s*\([^)]*\)\s*$/, '').trim())
+      }
+      if (resetLine) {
+        const leftMatch = resetLine.match(/\(([^)]+left)[^)]*\)/i)
+        parts.push(leftMatch ? leftMatch[1].trim() : resetLine)
+      }
+      return parts.filter(Boolean).join(' · ')
+    }
+
+    return lines.slice(-2).join(' | ')
   } catch {
     return null
   }
